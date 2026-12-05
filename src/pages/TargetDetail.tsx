@@ -6,7 +6,7 @@ import { EVENT_ORDER, RecordHistory, useTargetHistory, type HistoryFilter } from
 import { Field, inputCls, PrimaryButton, SecondaryButton, Segmented, Sheet } from '../components/ui'
 import { ARCHIVE_REASON_LABEL, EVENT_COLOR, EVENT_ICON, EVENT_LABEL, SEX_LABEL, TYPE_LABEL } from '../lib/labels'
 import { archiveTarget, deleteTarget, splitFromGroup, unarchiveTarget } from '../lib/repo'
-import { blankToUndef, daysBetween, fmtDate, today } from '../lib/util'
+import { blankToUndef, daysBetween, fmtDate, splitSpecies, today } from '../lib/util'
 import type { ArchiveReason, EventType, LogRecord, Sex, Target, WeightRecord } from '../types'
 // Recharts は重いので詳細画面で必要になった時だけ読み込む
 const GrowthChart = lazy(() => import('../components/GrowthChart').then((m) => ({ default: m.GrowthChart })))
@@ -264,7 +264,9 @@ function ArchiveSheet({ target, onClose }: { target: Target; onClose: () => void
 
 function SplitSheet({ group, childCount, onClose, onDone }: { group: Target; childCount: number; onClose: () => void; onDone: (id: string) => void }) {
   const [name, setName] = useState(`${group.name}-${String(childCount + 1).padStart(2, '0')}`)
-  const [species, setSpecies] = useState(group.species)
+  // 混生ケージなら最初の種を初期値にし、下のボタンで選び直せるようにする
+  const groupSpecies = splitSpecies(group.species)
+  const [species, setSpecies] = useState(groupSpecies[0] ?? '')
   const [sex, setSex] = useState<Sex>('unknown')
   const [hatchDate, setHatchDate] = useState(group.hatchDate ?? '')
   const [collectionDate, setCollectionDate] = useState(group.collectionDate ?? '')
@@ -303,9 +305,26 @@ function SplitSheet({ group, childCount, onClose, onDone }: { group: Target; chi
         <Field label="管理名 *">
           <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required />
         </Field>
-        <Field label="種名">
-          <input className={inputCls} value={species} onChange={(e) => setSpecies(e.target.value)} />
-        </Field>
+        <div>
+          <span className="mb-1 block text-sm font-medium text-stone-600">種名</span>
+          {groupSpecies.length > 1 && (
+            <div className="mb-2 flex flex-wrap gap-2">
+              {groupSpecies.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSpecies(s)}
+                  className={`min-h-11 rounded-xl px-3 text-base font-medium ${
+                    species === s ? 'bg-green-700 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-300 active:bg-stone-100'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+          <input className={inputCls} value={species} onChange={(e) => setSpecies(e.target.value)} aria-label="種名" />
+        </div>
         <Field label="性別">
           <Segmented value={sex} onChange={setSex} options={(['male', 'female', 'unknown'] as Sex[]).map((v) => ({ value: v, label: SEX_LABEL[v] }))} />
         </Field>

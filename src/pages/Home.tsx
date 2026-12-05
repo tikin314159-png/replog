@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Page } from '../components/Layout'
 import { TYPE_LABEL } from '../lib/labels'
 import { useActiveSummaries, weightBadgeClass, type Summary } from '../lib/summary'
-import { daysBetween, fmtDate, today } from '../lib/util'
+import { daysBetween, fmtDate, splitSpecies, today } from '../lib/util'
 import type { Target, TargetType } from '../types'
 
 const TAB_KEY = 'replog.homeTab'
@@ -66,6 +66,9 @@ function TargetCard({ target, summary }: { target: Target; summary: Summary }) {
       <div className="flex items-baseline gap-2">
         <span className="truncate text-lg font-bold">{target.name}</span>
         {target.type === 'group' && <span className="shrink-0 rounded-full bg-stone-200 px-2 text-sm">{target.count}頭</span>}
+        {splitSpecies(target.species).length > 1 && (
+          <span className="shrink-0 rounded-full bg-teal-100 px-2 text-sm text-teal-900">{splitSpecies(target.species).length}種混生</span>
+        )}
       </div>
       <div className="truncate text-sm text-stone-500">{target.species || '種名未設定'}</div>
       <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">

@@ -33,6 +33,20 @@ export function fmtDate(s?: string): string {
   return s ? s.replaceAll('-', '/') : '—'
 }
 
+/** 混生ケージの複数種名は「、」区切りの1文字列で保存する（JSON互換を保つため） */
+export const SPECIES_SEPARATOR = '、'
+
+export function splitSpecies(s: string | undefined): string[] {
+  return (s ?? '')
+    .split(/[、,，]/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+}
+
+export function joinSpecies(list: string[]): string {
+  return [...new Set(list.map((x) => x.trim()).filter(Boolean))].join(SPECIES_SEPARATOR)
+}
+
 /** 空文字を undefined に */
 export function blankToUndef(s: string | undefined): string | undefined {
   const t = s?.trim()

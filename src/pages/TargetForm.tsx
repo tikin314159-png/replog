@@ -6,7 +6,7 @@ import { Field, inputCls, PrimaryButton, Segmented, Stepper } from '../component
 import { db } from '../db'
 import { SEX_LABEL, TYPE_LABEL } from '../lib/labels'
 import { createTarget, updateTarget } from '../lib/repo'
-import { blankToUndef } from '../lib/util'
+import { blankToUndef, joinSpecies, splitSpecies } from '../lib/util'
 import type { Sex, TargetType } from '../types'
 
 /** 対象の新規登録 / 編集 */
@@ -17,11 +17,12 @@ export function TargetForm() {
   const isEdit = !!id
 
   const existing = useLiveQuery(() => (id ? db.targets.get(id) : undefined), [id])
-  const speciesList = useLiveQuery(async () => [...new Set((await db.targets.toArray()).map((t) => t.species).filter(Boolean))].sort(), []) ?? []
+  // 入力候補：登録済みの種名（混生ケージの「A、B」は1種ずつに分解）
+  const knownSpecies = useLiveQuery(async () => [...new Set((await db.targets.toArray()).flatMap((t) => splitSpecies(t.species)))].sort(), []) ?? []
 
   const [type, setType] = useState<TargetType>(params.get('type') === 'group' ? 'group' : 'individual')
   const [name, setName] = useState('')
-  const [species, setSpecies] = useState('')
+  const [species, setSpecies] = useState<string[]>([''])
   const [sex, setSex] = useState<Sex>('unknown')
   const [hatchDate, setHatchDate] = useState('')
   const [collectionDate, setCollectionDate] = useState('')
@@ -33,7 +34,8 @@ export function TargetForm() {
     if (existing && !loaded) {
       setType(existing.type)
       setName(existing.name)
-      setSpecies(existing.species)
+      const list = splitSpecies(existing.species)
+      setSpecies(list.length ? list : [''])
       setSex(existing.sex)
       setHatchDate(existing.hatchDate ?? '')
       setCollectionDate(existing.collectionDate ?? '')
@@ -49,7 +51,8 @@ export function TargetForm() {
     const data = {
       type,
       name: name.trim(),
-      species: species.trim(),
+      // 単独個体は1種のみ、複数ケージは「、」区切りで複数種
+      species: type === 'group' ? joinSpecies(species) : (species[0] ?? '').trim(),
       sex: type === 'group' ? ('unknown' as Sex) : sex,
       hatchDate: blankToUndef(hatchDate),
       collectionDate: blankToUndef(collectionDate),
@@ -84,14 +87,47 @@ export function TargetForm() {
             required
           />
         </Field>
-        <Field label="種名">
-          <input className={inputCls} value={species} onChange={(e) => setSpecies(e.target.value)} list="species-list" placeholder="例：ニホンカナヘビ" />
+        <div>
+          <span className="mb-1 block text-sm font-medium text-stone-600">{type === 'group' ? '種名（混生の場合は複数登録できます）' : '種名'}</span>
+          <div className="space-y-2">
+            {(type === 'group' ? species : species.slice(0, 1)).map((s, i) => (
+              <div key={i} className="flex gap-2">
+                <input
+                  className={inputCls}
+                  value={s}
+                  onChange={(e) => setSpecies((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))}
+                  list="species-list"
+                  placeholder={i === 0 ? '例：ニホンカナヘビ' : '例：ニホントカゲ'}
+                  aria-label={`種名${i + 1}`}
+                />
+                {type === 'group' && species.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setSpecies((prev) => prev.filter((_, j) => j !== i))}
+                    className="h-12 w-12 shrink-0 rounded-xl bg-stone-100 text-xl text-stone-500 active:bg-red-100 active:text-red-700"
+                    aria-label={`種名${i + 1}を削除`}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {type === 'group' && (
+            <button
+              type="button"
+              onClick={() => setSpecies((prev) => [...prev, ''])}
+              className="mt-2 min-h-11 rounded-xl px-3 text-sm font-semibold text-green-800 ring-1 ring-green-700 active:bg-green-50"
+            >
+              ＋ 種を追加
+            </button>
+          )}
           <datalist id="species-list">
-            {speciesList.map((s) => (
+            {knownSpecies.map((s) => (
               <option key={s} value={s} />
             ))}
           </datalist>
-        </Field>
+        </div>
         {type === 'individual' ? (
           <Field label="性別">
             <Segmented value={sex} onChange={setSex} options={(['male', 'female', 'unknown'] as Sex[]).map((v) => ({ value: v, label: SEX_LABEL[v] }))} />
